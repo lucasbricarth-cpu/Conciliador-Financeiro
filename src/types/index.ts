@@ -42,7 +42,8 @@ export type SortField = 'date' | 'value' | 'description';
 export type SortOrder = 'asc' | 'desc';
 export type StatusFilter = 'all' | 'reconciled' | 'divergent' | 'pendingSystem' | 'pendingBank';
 
-export type AppStep = 'upload' | 'processing' | 'results';
+export type AppStep = 'select-mode' | 'upload' | 'processing' | 'results';
+export type ReconciliationMode = 'bank' | 'financial';
 
 export interface ExcelParseResult {
   transactions: Transaction[];
