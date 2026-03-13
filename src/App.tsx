@@ -5,11 +5,29 @@ import { ProcessingOverlay } from './components/ProcessingOverlay';
 import { parseSystemXML, parseBankXML } from './utils/xmlParser';
 import { parseExcelFile } from './utils/excelParser';
 import { reconcileTransactions } from './utils/reconciliation';
-import { Transaction, ReconciliationResult, AppStep } from './types';
-import { BarChart3, RefreshCw, Database, Building2, ArrowRight, AlertCircle, Shield } from 'lucide-react';
+import { Transaction, ReconciliationResult, AppStep, ReconciliationMode } from './types';
+import { BarChart3, RefreshCw, Database, Building2, ArrowRight, AlertCircle, Shield, ArrowLeft, Landmark, FileStack } from 'lucide-react';
+
+const MODE_CONFIG = {
+  bank: {
+    title: 'Conciliação Bancária',
+    subtitle: 'Compare lançamentos do ERP com extratos bancários',
+    fileA: { label: 'Sistema ERP', description: 'Arquivo de lançamentos do sistema', icon: 'database', color: 'blue' },
+    fileB: { label: 'Extrato Bancário', description: 'Arquivo do extrato do banco', icon: 'bank', color: 'emerald' },
+    buttonLabel: 'Iniciar Conciliação Bancária',
+  },
+  financial: {
+    title: 'Conciliação Financeira',
+    subtitle: 'Compare balancetes ou documentos financeiros entre fontes',
+    fileA: { label: 'Documento Fonte A', description: 'Primeiro documento financeiro / balancete', icon: 'database', color: 'violet' },
+    fileB: { label: 'Documento Fonte B', description: 'Segundo documento financeiro / balancete', icon: 'filestack', color: 'amber' },
+    buttonLabel: 'Iniciar Conciliação Financeira',
+  },
+} as const;
 
 function App() {
-  const [step, setStep] = useState<AppStep>('upload');
+  const [step, setStep] = useState<AppStep>('select-mode');
+  const [mode, setMode] = useState<ReconciliationMode>('bank');
   const [systemTransactions, setSystemTransactions] = useState<Transaction[]>([]);
   const [bankTransactions, setBankTransactions] = useState<Transaction[]>([]);
   const [result, setResult] = useState<ReconciliationResult | null>(null);
@@ -105,7 +123,21 @@ function App() {
     setBankTransactions([]);
     setResult(null);
     setError(null);
+    setStep('select-mode');
+  }, []);
+
+  const handleSelectMode = useCallback((selectedMode: ReconciliationMode) => {
+    setMode(selectedMode);
     setStep('upload');
+  }, []);
+
+  const handleBackToSelect = useCallback(() => {
+    setHasSystemFile(false);
+    setHasBankFile(false);
+    setSystemTransactions([]);
+    setBankTransactions([]);
+    setError(null);
+    setStep('select-mode');
   }, []);
 
   const handleClearSystem = useCallback(() => {
@@ -117,6 +149,16 @@ function App() {
     setHasBankFile(false);
     setBankTransactions([]);
   }, []);
+
+  const config = MODE_CONFIG[mode];
+
+  const fileAIcon = mode === 'bank'
+    ? <Database className="w-8 h-8 text-blue-400" />
+    : <Database className="w-8 h-8 text-violet-400" />;
+
+  const fileBIcon = mode === 'bank'
+    ? <Building2 className="w-8 h-8 text-emerald-400" />
+    : <FileStack className="w-8 h-8 text-amber-400" />;
 
   return (
     <div className="min-h-screen bg-gray-950">
@@ -131,20 +173,33 @@ function App() {
             </div>
             <div>
               <h1 className="text-lg font-bold text-white tracking-tight">
-                Conciliação Financeira
+                {step === 'select-mode' ? 'Conciliador' : config.title}
               </h1>
-              <p className="text-xs text-gray-500">Compare lançamentos ERP com extratos bancários</p>
+              <p className="text-xs text-gray-500">
+                {step === 'select-mode' ? 'Selecione o tipo de conciliação' : config.subtitle}
+              </p>
             </div>
           </div>
-          {step === 'results' && (
-            <button
-              onClick={handleReset}
-              className="flex items-center gap-2 px-4 py-2 bg-gray-800/60 hover:bg-gray-700/60 border border-gray-700/50 text-gray-300 rounded-lg text-sm font-medium transition-all"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Nova Conciliação
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            {step === 'upload' && (
+              <button
+                onClick={handleBackToSelect}
+                className="flex items-center gap-2 px-4 py-2 bg-gray-800/60 hover:bg-gray-700/60 border border-gray-700/50 text-gray-300 rounded-lg text-sm font-medium transition-all"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Voltar
+              </button>
+            )}
+            {step === 'results' && (
+              <button
+                onClick={handleReset}
+                className="flex items-center gap-2 px-4 py-2 bg-gray-800/60 hover:bg-gray-700/60 border border-gray-700/50 text-gray-300 rounded-lg text-sm font-medium transition-all"
+              >
+                <RefreshCw className="w-4 h-4" />
+                Nova Conciliação
+              </button>
+            )}
+          </div>
         </header>
 
         {/* Error */}
@@ -163,18 +218,66 @@ function App() {
           </div>
         )}
 
+        {/* Mode Selection Step */}
+        {step === 'select-mode' && (
+          <div className="animate-fade-in max-w-3xl mx-auto">
+            <div className="text-center mb-10">
+              <h2 className="text-2xl font-bold text-white">Qual conciliação deseja realizar?</h2>
+              <p className="text-sm text-gray-400 mt-2">Selecione o tipo para prosseguir</p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Conciliação Bancária */}
+              <button
+                onClick={() => handleSelectMode('bank')}
+                className="group bg-gray-900/40 border-2 border-gray-800/60 hover:border-blue-500/50 rounded-2xl p-8 text-left transition-all duration-300 hover:bg-blue-950/20 hover:shadow-lg hover:shadow-blue-500/5"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-blue-600/15 flex items-center justify-center mb-5 group-hover:bg-blue-600/25 transition-colors">
+                  <Landmark className="w-7 h-7 text-blue-400" />
+                </div>
+                <h3 className="text-lg font-bold text-white mb-2">Conciliação Bancária</h3>
+                <p className="text-sm text-gray-400 leading-relaxed">
+                  Compare os lançamentos do seu Sistema ERP com o extrato bancário para identificar divergências e pendências.
+                </p>
+                <div className="mt-5 flex items-center gap-2 text-sm text-blue-400 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                  Selecionar
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </button>
+
+              {/* Conciliação Financeira */}
+              <button
+                onClick={() => handleSelectMode('financial')}
+                className="group bg-gray-900/40 border-2 border-gray-800/60 hover:border-violet-500/50 rounded-2xl p-8 text-left transition-all duration-300 hover:bg-violet-950/20 hover:shadow-lg hover:shadow-violet-500/5"
+              >
+                <div className="w-14 h-14 rounded-2xl bg-violet-600/15 flex items-center justify-center mb-5 group-hover:bg-violet-600/25 transition-colors">
+                  <FileStack className="w-7 h-7 text-violet-400" />
+                </div>
+                <h3 className="text-lg font-bold text-white mb-2">Conciliação Financeira</h3>
+                <p className="text-sm text-gray-400 leading-relaxed">
+                  Compare balancetes, relatórios contábeis ou documentos financeiros de fontes diferentes para conferência.
+                </p>
+                <div className="mt-5 flex items-center gap-2 text-sm text-violet-400 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
+                  Selecionar
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                </div>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Upload Step */}
         {step === 'upload' && (
           <div className="space-y-6 animate-fade-in">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="bg-gray-900/40 border border-gray-800/60 rounded-xl p-5">
                 <FileUpload
-                  label="Sistema ERP"
-                  description="Arquivo de lançamentos do sistema"
+                  label={config.fileA.label}
+                  description={config.fileA.description}
                   onFileSelect={handleSystemFile}
                   onClear={handleClearSystem}
-                  icon={<Database className="w-8 h-8 text-blue-400" />}
-                  accentColor="blue"
+                  icon={fileAIcon}
+                  accentColor={config.fileA.color}
                   transactionCount={systemTransactions.length}
                   isLoading={systemFileLoading}
                 />
@@ -182,12 +285,12 @@ function App() {
 
               <div className="bg-gray-900/40 border border-gray-800/60 rounded-xl p-5">
                 <FileUpload
-                  label="Extrato Bancário"
-                  description="Arquivo do extrato do banco"
+                  label={config.fileB.label}
+                  description={config.fileB.description}
                   onFileSelect={handleBankFile}
                   onClear={handleClearBank}
-                  icon={<Building2 className="w-8 h-8 text-emerald-400" />}
-                  accentColor="emerald"
+                  icon={fileBIcon}
+                  accentColor={config.fileB.color}
                   transactionCount={bankTransactions.length}
                   isLoading={bankFileLoading}
                 />
@@ -206,7 +309,7 @@ function App() {
                 "
               >
                 <BarChart3 className="w-5 h-5" />
-                Iniciar Conciliação
+                {config.buttonLabel}
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
             </div>
